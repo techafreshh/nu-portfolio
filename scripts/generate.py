@@ -109,6 +109,33 @@ def load_projects():
                     project.get("slug"),
                     key,
                 )
+        if "images" in project:
+            images_value = project["images"]
+            if not isinstance(images_value, list):
+                return None, "project %r has a bad %r (want list)" % (
+                    project.get("slug"),
+                    "images",
+                )
+            for j, entry in enumerate(images_value):
+                if not isinstance(entry, dict):
+                    return None, "project %r image at index %d is not an object" % (
+                        project.get("slug"),
+                        j,
+                    )
+                src = entry.get("src")
+                alt = entry.get("alt")
+                if not isinstance(src, str) or not src.strip():
+                    return None, "project %r image at index %d has a bad %r" % (
+                        project.get("slug"),
+                        j,
+                        "src",
+                    )
+                if not isinstance(alt, str):
+                    return None, "project %r image at index %d has a bad %r" % (
+                        project.get("slug"),
+                        j,
+                        "alt",
+                    )
         if project["slug"] in seen:
             return None, "duplicate slug %r" % project["slug"]
         seen.add(project["slug"])
@@ -146,8 +173,15 @@ def render_page(project, prev_project, next_project):
         meta_inner = "<!-- TODO: add the year for " + name_attr + " when known. -->"
 
     links = []
-    links.append('    <a href="#">Live \u2197</a>')
-    links.append("    <!-- TODO: replace the Live placeholder for " + name_attr + " with the real URL. -->")
+    if project.get("live"):
+        links.append(
+            '    <a href="'
+            + html.escape(project["live"], quote=True)
+            + '" target="_blank" rel="noopener noreferrer">Live \u2197</a>'
+        )
+    else:
+        links.append('    <a href="#">Live \u2197</a>')
+        links.append("    <!-- TODO: replace the Live placeholder for " + name_attr + " with the real URL. -->")
     if project.get("github"):
         links.append(
             '    <a href="'
@@ -156,12 +190,23 @@ def render_page(project, prev_project, next_project):
         )
     links_html = "\n".join(links)
 
-    img_alt = name_attr + " screenshot \u2014 replace with a real screenshot"
+    images = project.get("images")
     shots = []
-    shots.append("    <!-- TODO: replace with a real screenshot of " + name_attr + ". -->")
-    shots.append('    <img src="../../assets/img/placeholder.svg" alt="' + img_alt + '">')
-    shots.append("    <!-- TODO: replace with a real screenshot of " + name_attr + ". -->")
-    shots.append('    <img src="../../assets/img/placeholder.svg" alt="' + img_alt + '">')
+    if isinstance(images, list) and images:
+        for entry in images:
+            shots.append(
+                '    <img src="'
+                + html.escape(entry["src"], quote=True)
+                + '" alt="'
+                + html.escape(entry["alt"], quote=True)
+                + '">'
+            )
+    else:
+        img_alt = name_attr + " screenshot \u2014 replace with a real screenshot"
+        shots.append("    <!-- TODO: replace with a real screenshot of " + name_attr + ". -->")
+        shots.append('    <img src="../../assets/img/placeholder.svg" alt="' + img_alt + '">')
+        shots.append("    <!-- TODO: replace with a real screenshot of " + name_attr + ". -->")
+        shots.append('    <img src="../../assets/img/placeholder.svg" alt="' + img_alt + '">')
     shots_html = "\n".join(shots)
 
     about_raw = project.get("about")

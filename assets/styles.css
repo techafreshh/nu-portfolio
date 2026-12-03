@@ -179,6 +179,9 @@ html[data-js] #built-list > li.is-shown { display: flex; }
 @media (max-width: 34rem) {
   .project-hero { grid-template-columns: 1fr; gap: 1rem; }
 }
+/* Project pages: picture band (mirrors inline PAGE_CSS in scripts/generate.py) */
+.shots { display: grid; gap: 1rem; margin: 2rem 0; min-width: 0; }
+.shots img { width: 100%; max-width: 100%; height: auto; display: block; border: 1px solid var(--rule); border-radius: 6px; }
 @media print {
   body {
     background: #fff !important;

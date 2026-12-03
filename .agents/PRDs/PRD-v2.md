@@ -27,9 +27,10 @@ markup. Runtime stays static, zero-build, and complete without JavaScript.
 
 - `assets/data/projects.json` is the single source of truth for Built entries
   and project pages: an ordered list of
-  `{slug, name, tagline, about, github, live, year}`. The `about` field is the
-  owner's detailed description; `null` falls back to two TODO placeholder
-  paragraphs.
+  `{slug, name, tagline, about, images, github, live, year}`. `about` is the
+  owner's detailed description (`null` falls back to two TODO placeholder
+  paragraphs). `images` is an ordered list of `{src, alt}`; an empty list falls
+  back to the shared placeholder band.
 - `scripts/generate.py` (Python 3 stdlib only, run from the repo root)
   renders:
   - the Built `<ul>` between `<!-- BUILT:START -->` and `<!-- BUILT:END -->`
@@ -84,8 +85,9 @@ markup. Runtime stays static, zero-build, and complete without JavaScript.
   project name (`h1`) sits vertically centered in the left half, and the
   details stack on the right half: the verbatim tagline (kicker), the meta
   row (mono, year when present, omitted otherwise), and the links row (styled
-  like Find me: "Live ↗" for every project with a placeholder `href="#"` +
-  `TODO`; "GitHub ↗" only when `github` is set). The `h1` uses its own smaller
+  like Find me: "Live ↗" pointing at the project's `live` URL in a new tab when
+  set, otherwise a placeholder `href="#"` + `TODO`; "GitHub ↗" only when
+  `github` is set). The `h1` uses its own smaller
   display clamp
   (roughly `clamp(2.4rem, 1.6rem + 4vw, 3.6rem)`) so long names like
   `digital-products-factory` wrap and fit; the column never scrolls
@@ -96,9 +98,13 @@ markup. Runtime stays static, zero-build, and complete without JavaScript.
   2. split hero (name left / details right, per above)
   3. "About" (`h2`) — the `about` field rendered as body text; when `about`
      is `null`, two short `TODO` placeholder paragraphs instead
-  4. picture band: two images using the shared `assets/img/placeholder.svg`,
-     each with `alt="<Name> screenshot — replace with a real screenshot"`, and
-     `TODO` comments marking where real screenshots go
+  4. picture band: the project's `images` in order, one per row, full column
+     width, `height:auto`, `display:block`, 1px `--rule` border, 1rem vertical
+     gap, each with its data `alt`. Remote `http(s)` sources are valid and CI
+     must not treat them as missing local files. When `images` is empty, two
+     shared `assets/img/placeholder.svg` images with
+     `alt="<Name> screenshot — replace with a real screenshot"` and `TODO`
+     comments.
   5. prev/next navigation in `projects.json` order with wrap-around, labeled
      "← Previous" / "Next →" with the neighbor's name
 - `<head>`: title `<Name> — Your Name`, description = tagline; no canonical
@@ -126,15 +132,20 @@ Served from the repo root:
    hidden.
 3. `GET /built/<slug>/` returns 200 for all 22 slugs; each page contains its
    `h1` name, the verbatim tagline, the About body text where `about` is set,
-   a Live placeholder link, and prev/next neighbors that match the §7 order
-   with wrap-around. The hero renders as a two-column split on desktop and
-   stacks below 34rem.
-4. Public repos link to `https://github.com/techafreshh/<repo>`. Private repos
+   the Live link (the real `live` URL when set, a `#` placeholder otherwise),
+   its `images` in data order (or the placeholder band when empty), and
+   prev/next neighbors that match the §7 order with wrap-around. The hero
+   renders as a two-column split on desktop and stacks below 34rem.
+4. Pages with `live` set link it in a new tab with
+   `rel="noopener noreferrer"`; pages without it keep the `#` placeholder.
+5. Pages with `images` render exactly that many `<img>` elements, each with
+   the data `src` and `alt`; pages without images render two placeholders.
+6. Public repos link to `https://github.com/techafreshh/<repo>`. Private repos
    contain no `github.com` link in their links row.
-5. `assets/app.js` implements the curtain; reduced-motion and no-JS paths
+7. `assets/app.js` implements the curtain; reduced-motion and no-JS paths
    navigate directly.
-6. The placeholder entries no longer appear anywhere.
-7. The existing runtime and holdout scenarios stay green, and CI validation
+8. The placeholder entries no longer appear anywhere.
+9. The existing runtime and holdout scenarios stay green, and CI validation
    passes on all new pages.
 
 ## 9. Quality bars (carried from v1)
@@ -151,11 +162,12 @@ Relative asset paths everywhere. No client-side routing.
 
 ## 11. Slicing guidance
 
-This amendment ships as **one issue**: the split hero + About section on all
-22 pages (generator template + CSS) with the `about` fields already committed
-in `projects.json`. The "The build" section is replaced by About. The
-existing runtime scenario must stay green; new probes are added by the
-operator after merge.
+This amendment ships as **one issue**: the generator template + CSS rendering
+each project's `images` (single-column band, full width, or the two-placeholder
+fallback) and its real `live` URL (with the `#` placeholder fallback), then
+regenerating all 22 pages. The data is already committed in
+`projects.json` — the issue must not edit it. The existing runtime scenario
+must stay green; new probes are added by the operator after merge.
 
 ## 12. Operator checklist (not factory issues)
 

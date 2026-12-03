@@ -38,7 +38,8 @@ VOID_ELEMENTS = frozenset(
 )
 
 # Matches absolute URIs (https:, mailto:, tel:, data:) — anything with
-# a scheme — so external/placeholder refs can be skipped.
+# a scheme — so external/placeholder refs can be skipped. Absolute
+# http(s) image sources are valid without local files via this skip.
 SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 
 # Matches CSS url(...) values with optional quotes/whitespace, so local
@@ -401,16 +402,38 @@ def main():
             )
         else:
             block = links.group(1)
-            if LIVE_LINK_HTML not in block:
-                failures.append(
-                    "page: built/%s/index.html links row is missing the Live placeholder"
-                    % slug
+            if project.get("live"):
+                expected_live = (
+                    '<a href="'
+                    + html.escape(project["live"], quote=True)
+                    + '" target="_blank" rel="noopener noreferrer">Live \u2197</a>'
                 )
-            if "TODO" not in block:
-                failures.append(
-                    "page: built/%s/index.html links row is missing the Live TODO"
-                    % slug
-                )
+                if expected_live not in block:
+                    failures.append(
+                        "page: built/%s/index.html links row is missing the Live URL %r"
+                        % (slug, project["live"])
+                    )
+                if LIVE_LINK_HTML in block:
+                    failures.append(
+                        "page: built/%s/index.html links row must not contain the Live placeholder (live URL is set)"
+                        % slug
+                    )
+                if "replace the Live placeholder" in block:
+                    failures.append(
+                        "page: built/%s/index.html links row must not contain the Live TODO (live URL is set)"
+                        % slug
+                    )
+            else:
+                if LIVE_LINK_HTML not in block:
+                    failures.append(
+                        "page: built/%s/index.html links row is missing the Live placeholder"
+                        % slug
+                    )
+                if "TODO" not in block:
+                    failures.append(
+                        "page: built/%s/index.html links row is missing the Live TODO"
+                        % slug
+                    )
             github = project.get("github")
             if isinstance(github, str) and github:
                 if github not in block:
@@ -421,6 +444,40 @@ def main():
             elif "github.com" in block:
                 failures.append(
                     "page: built/%s/index.html links row must not link github.com (private repo)"
+                    % slug
+                )
+        images = project.get("images")
+        img_count = text.count("<img")
+        if isinstance(images, list) and images:
+            if img_count != len(images):
+                failures.append(
+                    "page: built/%s/index.html has %d <img> tag(s), want %d"
+                    % (slug, img_count, len(images))
+                )
+            for entry in images:
+                if not isinstance(entry, dict):
+                    continue
+                src = entry.get("src", "")
+                alt = entry.get("alt", "")
+                if isinstance(src, str) and html.escape(src, quote=True) not in text:
+                    failures.append(
+                        "page: built/%s/index.html is missing image src %r"
+                        % (slug, src)
+                    )
+                if isinstance(alt, str) and html.escape(alt, quote=True) not in text:
+                    failures.append(
+                        "page: built/%s/index.html is missing image alt %r"
+                        % (slug, alt)
+                    )
+            if "assets/img/placeholder.svg" in text:
+                failures.append(
+                    "page: built/%s/index.html must not reference placeholder.svg (images are set)"
+                    % slug
+                )
+        else:
+            if text.count("assets/img/placeholder.svg") != 2:
+                failures.append(
+                    "page: built/%s/index.html must reference placeholder.svg exactly twice (no images)"
                     % slug
                 )
         prev_project = projects[(i - 1) % total]
